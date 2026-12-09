@@ -6,15 +6,15 @@ namespace ChampionBoxing.UI;
 
 public partial class MainMenu : Control
 {
-    private GameManager _gameManager;
-    private NetworkManager _networkManager;
-    private Button _hostButton;
-    private Button _joinButton;
-    private HBoxContainer _ipContainer;
-    private LineEdit _ipInput;
-    private Button _connectButton;
-    private Button _quitButton;
-    private Label _statusLabel;
+    private GameManager _gameManager = null!;
+    private NetworkManager _networkManager = null!;
+    private Button _hostButton = null!;
+    private Button _joinButton = null!;
+    private HBoxContainer _ipContainer = null!;
+    private LineEdit _ipInput = null!;
+    private Button _connectButton = null!;
+    private Button _quitButton = null!;
+    private Label _statusLabel = null!;
 
     public override void _Ready()
     {
@@ -58,7 +58,6 @@ public partial class MainMenu : Control
     private void OnConnectPressed()
     {
         string ip = _ipInput.Text.Trim();
-
         if (string.IsNullOrEmpty(ip))
         {
             _statusLabel.Text = "Please enter an IP address";
@@ -70,43 +69,33 @@ public partial class MainMenu : Control
         _gameManager.JoinGame(ip);
     }
 
-    private void OnQuitPressed()
-    {
-        _gameManager.QuitGame();
-    }
+    private void OnQuitPressed() => _gameManager.QuitGame();
 
-    private void OnStateChanged(long state)
+    private void OnStateChanged(GameManager.GameState gameState)
     {
-        var gameState = (GameManager.GameState)state;
-
         switch (gameState)
         {
             case GameManager.GameState.Lobby:
                 GetTree().ChangeSceneToFile("res://scenes/Lobby.tscn");
                 break;
-
             case GameManager.GameState.MainMenu:
                 ResetUI();
                 break;
         }
     }
 
-    private void OnNetworkStateChanged(long state)
+    private void OnNetworkStateChanged(NetworkManager.ConnectionState netState)
     {
-        var netState = (NetworkManager.ConnectionState)state;
-
         switch (netState)
         {
             case NetworkManager.ConnectionState.Connected:
                 _statusLabel.Text = "Connected! Waiting for host...";
                 _connectButton.Disabled = false;
                 break;
-
             case NetworkManager.ConnectionState.Error:
                 _statusLabel.Text = "Connection failed. Try again.";
                 _connectButton.Disabled = false;
                 break;
-
             case NetworkManager.ConnectionState.Disconnected:
                 ResetUI();
                 break;

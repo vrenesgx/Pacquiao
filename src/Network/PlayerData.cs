@@ -1,9 +1,9 @@
 using Godot;
-using System;
+using ChampionBoxing.Network;
 
 namespace ChampionBoxing.Network;
 
-[Serializable]
+[System.Serializable]
 public partial class PlayerData : RefCounted
 {
     public long PeerId { get; set; } = -1;
@@ -17,8 +17,8 @@ public partial class PlayerData : RefCounted
     public float MaxStamina { get; set; } = 100f;
     public bool IsBlocking { get; set; } = false;
     public bool IsDodging { get; set; } = false;
-    public int CurrentAction { get; set; } = 0; // 0=idle, 1=light, 2=heavy, 3=block, 4=dodge
-    public int FacingDirection { get; set; } = 1; // 1=right, -1=left
+    public int CurrentAction { get; set; } = 0;
+    public int FacingDirection { get; set; } = 1;
     public int Score { get; set; } = 0;
     public int RoundWins { get; set; } = 0;
 
@@ -26,41 +26,33 @@ public partial class PlayerData : RefCounted
     {
         return new Godot.Collections.Dictionary
         {
-            { "PeerId", PeerId },
-            { "Name", Name },
-            { "CharacterId", CharacterId },
-            { "Position", Position },
-            { "Velocity", Velocity },
-            { "Health", Health },
-            { "MaxHealth", MaxHealth },
-            { "Stamina", Stamina },
-            { "MaxStamina", MaxStamina },
-            { "IsBlocking", IsBlocking },
-            { "IsDodging", IsDodging },
-            { "CurrentAction", CurrentAction },
-            { "FacingDirection", FacingDirection },
-            { "Score", Score },
-            { "RoundWins", RoundWins }
+            { "PeerId", PeerId }, { "Name", Name }, { "CharacterId", CharacterId },
+            { "Position", Position }, { "Velocity", Velocity },
+            { "Health", Health }, { "MaxHealth", MaxHealth },
+            { "Stamina", Stamina }, { "MaxStamina", MaxStamina },
+            { "IsBlocking", IsBlocking }, { "IsDodging", IsDodging },
+            { "CurrentAction", CurrentAction }, { "FacingDirection", FacingDirection },
+            { "Score", Score }, { "RoundWins", RoundWins }
         };
     }
 
     public void FromDictionary(Godot.Collections.Dictionary dict)
     {
-        PeerId = (long)dict.Get("PeerId", PeerId);
-        Name = (string)dict.Get("Name", Name);
-        CharacterId = (int)dict.Get("CharacterId", CharacterId);
-        Position = (Vector2)dict.Get("Position", Position);
-        Velocity = (Vector2)dict.Get("Velocity", Velocity);
-        Health = (float)dict.Get("Health", Health);
-        MaxHealth = (float)dict.Get("MaxHealth", MaxHealth);
-        Stamina = (float)dict.Get("Stamina", Stamina);
-        MaxStamina = (float)dict.Get("MaxStamina", MaxStamina);
-        IsBlocking = (bool)dict.Get("IsBlocking", IsBlocking);
-        IsDodging = (bool)dict.Get("IsDodging", IsDodging);
-        CurrentAction = (int)dict.Get("CurrentAction", CurrentAction);
-        FacingDirection = (int)dict.Get("FacingDirection", FacingDirection);
-        Score = (int)dict.Get("Score", Score);
-        RoundWins = (int)dict.Get("RoundWins", RoundWins);
+        if (dict.ContainsKey("PeerId")) PeerId = dict["PeerId"].AsInt64();
+        if (dict.ContainsKey("Name")) Name = dict["Name"].AsString();
+        if (dict.ContainsKey("CharacterId")) CharacterId = dict["CharacterId"].AsInt32();
+        if (dict.ContainsKey("Position")) Position = dict["Position"].AsVector2();
+        if (dict.ContainsKey("Velocity")) Velocity = dict["Velocity"].AsVector2();
+        if (dict.ContainsKey("Health")) Health = dict["Health"].AsSingle();
+        if (dict.ContainsKey("MaxHealth")) MaxHealth = dict["MaxHealth"].AsSingle();
+        if (dict.ContainsKey("Stamina")) Stamina = dict["Stamina"].AsSingle();
+        if (dict.ContainsKey("MaxStamina")) MaxStamina = dict["MaxStamina"].AsSingle();
+        if (dict.ContainsKey("IsBlocking")) IsBlocking = dict["IsBlocking"].AsBool();
+        if (dict.ContainsKey("IsDodging")) IsDodging = dict["IsDodging"].AsBool();
+        if (dict.ContainsKey("CurrentAction")) CurrentAction = dict["CurrentAction"].AsInt32();
+        if (dict.ContainsKey("FacingDirection")) FacingDirection = dict["FacingDirection"].AsInt32();
+        if (dict.ContainsKey("Score")) Score = dict["Score"].AsInt32();
+        if (dict.ContainsKey("RoundWins")) RoundWins = dict["RoundWins"].AsInt32();
     }
 
     public PlayerData Clone()
