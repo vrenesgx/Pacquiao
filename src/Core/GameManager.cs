@@ -1,126 +1,89 @@
 using Godot;
-using ChampionBoxing.Core;
+using ChampionBoxing.Gameplay;
 using ChampionBoxing.Network;
 
-namespace ChampionBoxing.UI;
+namespace ChampionBoxing.Core;
 
-public partial class MainMenu : Control
+public partial class GameManager : Node
 {
-    private GameManager _gameManager;
-    private NetworkManager _networkManager;
-    private Button _hostButton;
-    private Button _joinButton;
-    private HBoxContainer _ipContainer;
-    private LineEdit _ipInput;
-    private Button _connectButton;
-    private Button _quitButton;
-    private Label _statusLabel;
+    public enum GameState
+    {
+        MainMenu,
+        Lobby,
+        Playing,
+        Paused,
+        GameOver
+    }
+
+    private GameState _currentState = GameState.MainMenu;
+    private NetworkManager _networkManager = null!;
+
+    public GameState CurrentState => _currentState;
+
+    [Signal]
+    public delegate void StateChangedEventHandler(GameState newState);
 
     public override void _Ready()
     {
-        _gameManager = GetNode<GameManager>("/root/GameManager");
         _networkManager = GetNode<NetworkManager>("/root/NetworkManager");
-
-        _hostButton = GetNode<Button>("VBoxContainer/HostButton");
-        _joinButton = GetNode<Button>("VBoxContainer/JoinButton");
-        _ipContainer = GetNode<HBoxContainer>("VBoxContainer/IPContainer");
-        _ipInput = GetNode<LineEdit>("VBoxContainer/IPContainer/IPInput");
-        _connectButton = GetNode<Button>("VBoxContainer/ConnectButton");
-        _quitButton = GetNode<Button>("VBoxContainer/QuitButton");
-        _statusLabel = GetNode<Label>("VBoxContainer/StatusLabel");
-
-        _hostButton.Pressed += OnHostPressed;
-        _joinButton.Pressed += OnJoinPressed;
-        _connectButton.Pressed += OnConnectPressed;
-        _quitButton.Pressed += OnQuitPressed;
-
-        _gameManager.StateChanged += OnStateChanged;
         _networkManager.ConnectionStateChanged += OnNetworkStateChanged;
+        _networkManager.GameStart += OnGameStart;
+        _networkManager.GameEnd += OnGameEnd;
     }
 
-    private void OnHostPressed()
+    public void HostGame(int port = 7777)
     {
-        _hostButton.Visible = false;
-        _joinButton.Visible = false;
-        _statusLabel.Text = "Starting server...";
-        _gameManager.HostGame();
+        _networkManager.HostGame(port);
+        SetState(GameState.Lobby);
     }
 
-    private void OnJoinPressed()
+    public void JoinGame(string ip, int port = 7777)
     {
-        _hostButton.Visible = false;
-        _joinButton.Visible = false;
-        _ipContainer.Visible = true;
-        _connectButton.Visible = true;
-        _ipInput.GrabFocus();
+        _networkManager.JoinGame(ip, port);
     }
 
-    private void OnConnectPressed()
+    public void StartGame()
     {
-        string ip = _ipInput.Text.Trim();
-
-        if (string.IsNullOrEmpty(ip))
-        {
-            _statusLabel.Text = "Please enter an IP address";
-            return;
-        }
-
-        _statusLabel.Text = $"Connecting to {ip}...";
-        _connectButton.Disabled = true;
-        _gameManager.JoinGame(ip);
+        _networkManager.RequestStartGame();
     }
 
-    private void OnQuitPressed()
+    public void ReturnToMenu()
     {
-        _gameManager.QuitGame();
+        _networkManager.Disconnect();
+        SetState(GameState.MainMenu);
     }
 
-    private void OnStateChanged(long state)
+    public void QuitGame()
     {
-        var gameState = (GameManager.GameState)state;
-
-        switch (gameState)
-        {
-            case GameManager.GameState.Lobby:
-                GetTree().ChangeSceneToFile("res://scenes/Lobby.tscn");
-                break;
-
-            case GameManager.GameState.MainMenu:
-                ResetUI();
-                break;
-        }
+        GetTree().Quit();
     }
 
     private void OnNetworkStateChanged(long state)
     {
         var netState = (NetworkManager.ConnectionState)state;
-
-        switch (netState)
+        if (netState == NetworkManager.ConnectionState.Connected && _currentState == GameState.Lobby)
         {
-            case NetworkManager.ConnectionState.Connected:
-                _statusLabel.Text = "Connected! Waiting for host...";
-                _connectButton.Disabled = false;
-                break;
-
-            case NetworkManager.ConnectionState.Error:
-                _statusLabel.Text = "Connection failed. Try again.";
-                _connectButton.Disabled = false;
-                break;
-
-            case NetworkManager.ConnectionState.Disconnected:
-                ResetUI();
-                break;
+            // Stay in the lobby until the host starts the game.
+        }
+        else if (netState == NetworkManager.ConnectionState.Error)
+        {
+            SetState(GameState.MainMenu);
         }
     }
 
-    private void ResetUI()
+    private void OnGameStart()
     {
-        _hostButton.Visible = true;
-        _joinButton.Visible = true;
-        _ipContainer.Visible = false;
-        _connectButton.Visible = false;
-        _connectButton.Disabled = false;
-        _ipInput.Text = "";
-        _statusLabel.Text = "";
+        SetState(GameState.Playing);
+    }
+
+    private void OnGameEnd(string winner)
+    {
+        SetState(GameState.GameOver);
+    }
+
+    private void SetState(GameState newState)
+    {
+        _currentState = newState;
+        EmitSignal(SignalName.StateChanged, (int)newState);
     }
 }
