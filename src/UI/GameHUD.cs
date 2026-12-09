@@ -1,37 +1,35 @@
 using Godot;
 using ChampionBoxing.Gameplay;
 using ChampionBoxing.Network;
+using ChampionBoxing.Core;
 
 namespace ChampionBoxing.UI;
 
 public partial class GameHUD : CanvasLayer
 {
-    private GameMode _gameMode;
-    private NetworkManager _networkManager;
+    private GameMode _gameMode = null!;
+    private NetworkManager _networkManager = null!;
+    private ProgressBar _player1HealthBar = null!;
+    private ProgressBar _player1StaminaBar = null!;
+    private Label _player1Name = null!;
+    private ProgressBar _player2HealthBar = null!;
+    private ProgressBar _player2StaminaBar = null!;
+    private Label _player2Name = null!;
+    private Label _timerLabel = null!;
+    private Label _roundLabel = null!;
 
-    private ProgressBar _player1HealthBar;
-    private ProgressBar _player1StaminaBar;
-    private Label _player1Name;
-    private ProgressBar _player2HealthBar;
-    private ProgressBar _player2StaminaBar;
-    private Label _player2Name;
-    private Label _timerLabel;
-    private Label _roundLabel;
-
-    private TouchScreenButton _moveStick;
-    private TouchScreenButton _blockButton;
-    private TouchScreenButton _dodgeButton;
-    private TouchScreenButton _lightPunchButton;
-    private TouchScreenButton _heavyPunchButton;
-    private Button _pauseButton;
-
-    private VBoxContainer _pauseMenu;
-    private Button _resumeButton;
-    private Button _quitButton;
+    private TouchScreenButton _moveStick = null!;
+    private TouchScreenButton _blockButton = null!;
+    private TouchScreenButton _dodgeButton = null!;
+    private TouchScreenButton _lightPunchButton = null!;
+    private TouchScreenButton _heavyPunchButton = null!;
+    private Button _pauseButton = null!;
+    private VBoxContainer _pauseMenu = null!;
+    private Button _resumeButton = null!;
+    private Button _quitButton = null!;
 
     private Vector2 _stickCenter;
-    private bool _stickActive = false;
-    private int _stickTouchId = -1;
+    private bool _stickActive;
 
     public override void _Ready()
     {
@@ -53,7 +51,6 @@ public partial class GameHUD : CanvasLayer
         _lightPunchButton = GetNode<TouchScreenButton>("BottomControls/RightControls/PunchButtons/LightPunchButton");
         _heavyPunchButton = GetNode<TouchScreenButton>("BottomControls/RightControls/PunchButtons/HeavyPunchButton");
         _pauseButton = GetNode<Button>("PauseButton");
-
         _pauseMenu = GetNode<VBoxContainer>("PauseMenu");
         _resumeButton = GetNode<Button>("PauseMenu/ResumeButton");
         _quitButton = GetNode<Button>("PauseMenu/QuitButton");
@@ -61,124 +58,53 @@ public partial class GameHUD : CanvasLayer
         _pauseButton.Pressed += OnPausePressed;
         _resumeButton.Pressed += OnResumePressed;
         _quitButton.Pressed += OnQuitPressed;
-
         _blockButton.Pressed += () => Input.ActionPress("block");
         _blockButton.Released += () => Input.ActionRelease("block");
         _dodgeButton.Pressed += () => Input.ActionPress("dodge");
         _lightPunchButton.Pressed += () => Input.ActionPress("punch_light");
         _heavyPunchButton.Pressed += () => Input.ActionPress("punch_heavy");
 
-        _moveStick.GuiInput += OnStickInput;
-
         _gameMode.TimerUpdated += OnTimerUpdated;
         _gameMode.RoundStarted += OnRoundStarted;
         _gameMode.RoundEnded += OnRoundEnded;
         _gameMode.GameEnded += OnGameEnded;
-
         UpdatePlayerNames();
     }
 
-    public override void _Process(double delta)
-    {
-        UpdateHealthBars();
-    }
+    public override void _Process(double delta) => UpdateHealthBars();
 
     private void UpdatePlayerNames()
     {
-        var players = _networkManager.Players;
         int index = 0;
-        foreach (var kvp in players)
+        foreach (var kvp in _networkManager.Players)
         {
-            if (index == 0)
-            {
-                _player1Name.Text = kvp.Value.Name;
-            }
-            else if (index == 1)
-            {
-                _player2Name.Text = kvp.Value.Name;
-            }
+            if (index == 0) _player1Name.Text = kvp.Value.Name;
+            else if (index == 1) _player2Name.Text = kvp.Value.Name;
             index++;
         }
     }
 
     private void UpdateHealthBars()
     {
-        var localPlayer = GetLocalPlayer();
-        var remotePlayer = GetRemotePlayer();
-
-        if (localPlayer != null)
-        {
-            _player1HealthBar.Value = localPlayer.Data.Health;
-            _player1StaminaBar.Value = localPlayer.Data.Stamina;
-        }
-
-        if (remotePlayer != null)
-        {
-            _player2HealthBar.Value = remotePlayer.Data.Health;
-            _player2StaminaBar.Value = remotePlayer.Data.Stamina;
-        }
+        var local = GetLocalPlayer();
+        var remote = GetRemotePlayer();
+        if (local != null) { _player1HealthBar.Value = local.Data.Health; _player1StaminaBar.Value = local.Data.Stamina; }
+        if (remote != null) { _player2HealthBar.Value = remote.Data.Health; _player2StaminaBar.Value = remote.Data.Stamina; }
     }
 
-    private Player GetLocalPlayer()
+    private Player? GetLocalPlayer()
     {
-        var localPeerId = _networkManager.LocalPeerId;
-        return GetNodeOrNull<Player>($"../Player_{localPeerId}");
+        return GetNodeOrNull<Player>($"../Player_{_networkManager.LocalPeerId}");
     }
 
-    private Player GetRemotePlayer()
+    private Player? GetRemotePlayer()
     {
         foreach (var kvp in _networkManager.Players)
         {
             if (kvp.Key != _networkManager.LocalPeerId)
-            {
                 return GetNodeOrNull<Player>($"../Player_{kvp.Key}");
-            }
         }
         return null;
-    }
-
-    private void OnStickInput(InputEvent @event)
-    {
-        if (@event is InputEventScreenTouch touch)
-        {
-            if (touch.Pressed)
-            {
-                _stickActive = true;
-                _stickTouchId = touch.Index;
-                _stickCenter = touch.Position;
-                Input.ActionPress("move_right"); // Will be overridden by vector
-            }
-            else if (touch.Index == _stickTouchId)
-            {
-                _stickActive = false;
-                _stickTouchId = -1;
-                Input.ActionRelease("move_left");
-                Input.ActionRelease("move_right");
-                Input.ActionRelease("move_up");
-                Input.ActionRelease("move_down");
-            }
-        }
-        else if (@event is InputEventScreenDrag drag && drag.Index == _stickTouchId && _stickActive)
-        {
-            var delta = drag.Position - _stickCenter;
-            var deadzone = 20f;
-
-            Input.ActionRelease("move_left");
-            Input.ActionRelease("move_right");
-            Input.ActionRelease("move_up");
-            Input.ActionRelease("move_down");
-
-            if (Mathf.Abs(delta.X) > deadzone)
-            {
-                if (delta.X > 0) Input.ActionPress("move_right");
-                else Input.ActionPress("move_left");
-            }
-            if (Mathf.Abs(delta.Y) > deadzone)
-            {
-                if (delta.Y < 0) Input.ActionPress("move_up");
-                else Input.ActionPress("move_down");
-            }
-        }
     }
 
     private void OnTimerUpdated(float time)
@@ -187,42 +113,18 @@ public partial class GameHUD : CanvasLayer
         int seconds = Mathf.FloorToInt(time % 60);
         _timerLabel.Text = $"{minutes}:{seconds:D2}";
     }
-
-    private void OnRoundStarted(int round)
-    {
-        _roundLabel.Text = $"ROUND {round} / 3";
-    }
-
-    private void OnRoundEnded(int round, string winner)
-    {
-        _timerLabel.Text = $"ROUND {round} - {winner} WINS!";
-    }
-
+    private void OnRoundStarted(int round) => _roundLabel.Text = $"ROUND {round} / 3";
+    private void OnRoundEnded(int round, string winner) => _timerLabel.Text = $"ROUND {round} - {winner} WINS!";
     private void OnGameEnded(string winner)
     {
         _timerLabel.Text = $"{winner} WINS THE MATCH!";
-        GetTree().CreateTimer(3.0).Timeout += () =>
-        {
-            GetTree().ChangeSceneToFile("res://scenes/GameOver.tscn");
-        };
+        GetTree().CreateTimer(3.0).Timeout += () => GetTree().ChangeSceneToFile("res://scenes/GameOver.tscn");
     }
-
-    private void OnPausePressed()
-    {
-        _pauseMenu.Visible = true;
-        GetTree().Paused = true;
-    }
-
-    private void OnResumePressed()
-    {
-        _pauseMenu.Visible = false;
-        GetTree().Paused = false;
-    }
-
+    private void OnPausePressed() { _pauseMenu.Visible = true; GetTree().Paused = true; }
+    private void OnResumePressed() { _pauseMenu.Visible = false; GetTree().Paused = false; }
     private void OnQuitPressed()
     {
         GetTree().Paused = false;
-        var gameManager = GetNode<GameManager>("/root/GameManager");
-        gameManager.ReturnToMenu();
+        GetNode<GameManager>("/root/GameManager").ReturnToMenu();
     }
 }
